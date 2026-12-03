@@ -1,0 +1,52 @@
+// Based on zach-hopkins, upstream PR #67. The exemptions remain authoritative.
+ACTION_IF FILE_EXISTS_IN_GAME ~M___EEex.lua~
+  AND (FILE_EXISTS_IN_GAME ~PROJIMAG.SPL~ OR FILE_EXISTS_IN_GAME ~SIMULACR.SPL~) BEGIN
+  COPY_EXISTING ~C0ARCAS1.EFF~ ~override~ ~C0ARCAS2.EFF~ ~override~
+    PATCH_IF SOURCE_SIZE != 0x110 BEGIN
+      PATCH_FAIL ~Unsupported Artisan armour EFF size.~
+    END
+    READ_ASCII 0 signature (8)
+    READ_LONG 0x10 effect_opcode
+    READ_LONG 0x20 spell_type
+    READ_LONG 0x24 effect_timing
+    READ_ASCII 0x94 parent (8) NULL
+    PATCH_IF NOT (~%signature%~ STRING_EQUAL ~EFF V2.0~)
+      OR effect_opcode != 145 OR spell_type != 0 OR effect_timing != 2
+      OR NOT (~%parent%~ STRING_EQUAL_CASE ~%SOURCE_RES%~) BEGIN
+      PATCH_FAIL ~Unsupported Artisan armour restriction implementation.~
+    END
+  BUT_ONLY_IF_IT_CHANGES
+
+  COPY ~%MOD_FOLDER%/eeex/M_EKCF.lua~ ~override/M_EKCF.lua~
+
+  ACTION_FOR_EACH image IN PROJIMAG SIMULACR BEGIN
+    ACTION_IF FILE_EXISTS_IN_GAME ~%image%.SPL~ BEGIN
+      COPY_EXISTING ~%image%.SPL~ ~override~
+        PATCH_IF SOURCE_SIZE < 0x72 BEGIN
+          PATCH_FAIL ~Truncated image initialization spell.~
+        END
+        READ_ASCII 0 signature (8)
+        READ_LONG 0x6a effects_offset
+        PATCH_IF NOT (~%signature%~ STRING_EQUAL ~SPL V1  ~)
+          OR effects_offset < 0x72 OR effects_offset > SOURCE_SIZE BEGIN
+          PATCH_FAIL ~Unsupported image initialization spell.~
+        END
+        SET has_callback = 0
+        FOR (effect = effects_offset; effect + 0x30 <= SOURCE_SIZE; effect += 0x30) BEGIN
+          READ_SHORT effect effect_opcode
+          READ_ASCII (effect + 0x14) effect_resource (8) NULL
+          PATCH_IF effect_opcode = 402
+            AND (~%effect_resource%~ STRING_EQUAL_CASE ~EKCLNFIX~) BEGIN
+            SET has_callback = 1
+          END
+        END
+        PATCH_IF has_callback = 0 BEGIN
+          LPF ADD_SPELL_EFFECT
+            INT_VAR opcode = 402 target = 1 timing = 0 duration = 1 resist_dispel = 2
+            STR_VAR resource = ~EKCLNFIX~
+          END
+        END
+      BUT_ONLY_IF_IT_CHANGES
+    END
+  END
+END
