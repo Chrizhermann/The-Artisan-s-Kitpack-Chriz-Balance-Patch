@@ -1,5 +1,27 @@
+// Adapted from zach-hopkins, TheArtisanBG/The-Artisan-s-Kitpack#68.
+// BACKSTAB.2DA already gives this kit its reduced x2/x3/x4 progression.
 COPY ~%MOD_FOLDER%/Sorcerer/Arcane_Trickster/2das~ ~override~
-COPY ~%MOD_FOLDER%/Sorcerer/Arcane_Trickster/spells~ ~override~
+  PATCH_IF ~%SOURCE_RES%~ STR_EQ ~C0ATRSO~ BEGIN
+    REPLACE_TEXTUALLY ~\bAP_C0ATR00\b~ ~AP_C0ATS00~
+    REPLACE_TEXTUALLY ~\bAP_C0ATR03\b~ ~AP_C0ATS03~
+  END
+
+// Leave C0ATR00 and C0ATR03 to the mage/thief, in either install order.
+ACTION_BASH_FOR ~%MOD_FOLDER%/Sorcerer/Arcane_Trickster/spells~ ~.*~ BEGIN
+  ACTION_IF !(~%BASH_FOR_FILE%~ STR_EQ ~c0atr00.spl~ OR ~%BASH_FOR_FILE%~ STR_EQ ~c0atr03.spl~) BEGIN
+    COPY ~%BASH_FOR_FILESPEC%~ ~override~
+  END
+END
+COPY ~%MOD_FOLDER%/Sorcerer/Arcane_Trickster/spells/c0atr00.spl~ ~override/c0ats00.spl~
+     ~%MOD_FOLDER%/Sorcerer/Arcane_Trickster/spells/c0atr03.spl~ ~override/c0ats03.spl~
+  // A negative match_parameter1 is a wildcard in DELETE_EFFECT. Match -1 exactly.
+  LPF DELETE_EFFECT_EX
+    INT_VAR match_opcode = 263 match_target = 2 match_parameter2 = 0 match_timing = 9
+    STR_VAR match_parameter1_ex = ~o_parameter1 = (0 - 1)~
+  END
+  PATCH_IF ~%SOURCE_RES%~ STR_EQ ~C0ATR03~ BEGIN
+    LPF ALTER_EFFECT INT_VAR match_opcode = 321 STR_VAR match_resource = ~C0ATR03~ resource = ~C0ATS03~ END
+  END
 
 LAF ADD_KIT_EX
   INT_VAR
